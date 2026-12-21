@@ -11,6 +11,8 @@ struct Mode {
     var lowResolution = false
     var size: String { "\(width) × \(height)" }
     var label: String { lowResolution ? "\(size) (low resolution)" : size }
+    var title: String { retina ? "\(size) HiDPI" : label }
+    var compactTitle: String { lowResolution ? "\(size) LoDPI" : title }
 
     init(_ mode: CGDisplayMode) {
         width = mode.width
@@ -183,6 +185,7 @@ struct DisplayControls: View {
     @ObservedObject var model: Displays
     @State private var preview: Int?
     @State private var favorites: [String]
+    @AppStorage("showAllResolutions") private var showAll = false
 
     init(display: Display, model: Displays) {
         self.display = display
@@ -193,6 +196,9 @@ struct DisplayControls: View {
     var body: some View {
         let modes = display.modes.filter {
             $0.size == display.current.size ? $0.label == display.current.label : !$0.lowResolution
+        }
+        let choices = display.modes.filter {
+            showAll || !$0.lowResolution || $0.label == display.current.label
         }
         let current = modes.firstIndex { $0.label == display.current.label } ?? 0
         let index = min(preview ?? current, modes.count - 1)
@@ -213,7 +219,7 @@ struct DisplayControls: View {
             HStack {
                 Text("Resolution").foregroundStyle(.secondary)
                 Spacer()
-                Text(modes[index].size).monospacedDigit().bold()
+                Text(modes[index].compactTitle).monospacedDigit().bold()
                 Button {
                     if saved { favorites.removeAll { $0 == display.current.label } }
                     else { favorites.append(display.current.label) }
@@ -234,20 +240,22 @@ struct DisplayControls: View {
                     }
                 }
                 .accessibilityLabel("Resolution")
-                .accessibilityValue(modes[index].label)
+                .accessibilityValue(modes[index].title)
                 HStack {
                     Text("Larger Text")
                     Spacer()
                     Text("More Space")
                 }.font(.caption).foregroundStyle(.secondary)
-                Menu("All Resolutions") {
-                    ForEach(display.modes.reversed(), id: \.label) { mode in
+            }
+            if display.modes.count > 1 {
+                Menu(showAll ? "All Resolutions" : "Resolutions") {
+                    ForEach(choices.reversed(), id: \.label) { mode in
                         Button {
                             model.select(mode, on: display)
                         } label: {
                             if mode.label == display.current.label {
-                                Label(mode.label, systemImage: "checkmark")
-                            } else { Text(mode.label) }
+                                Label(mode.title, systemImage: "checkmark")
+                            } else { Text(mode.title) }
                         }
                     }
                 }
@@ -265,7 +273,8 @@ struct DisplayControls: View {
                 LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())]) {
                     ForEach(presets, id: \.label) { mode in
                         Button { model.select(mode, on: display) } label: {
-                            Text(mode.label).monospacedDigit().frame(maxWidth: .infinity)
+                            Text(mode.compactTitle).font(.caption).monospacedDigit()
+                                .frame(maxWidth: .infinity)
                         }.disabled(mode.label == display.current.label)
                     }
                 }
@@ -278,6 +287,7 @@ struct DisplayControls: View {
 @main
 struct ResolutionBar: App {
     @StateObject private var model = Displays()
+    @AppStorage("showAllResolutions") private var showAll = false
     private var showingMessage: Bool { model.previous != nil || model.error != nil }
 
     var body: some Scene {
@@ -292,6 +302,10 @@ struct ResolutionBar: App {
                         .frame(height: 460)
                 }
                 Divider()
+                Toggle("Show all resolutions", isOn: $showAll)
+                    .toggleStyle(.switch).controlSize(.small)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .help("Include low-resolution variants in the resolution menu")
                 HStack {
                     Button("Display Settings…") {
                         let url = URL(string: "x-apple.systempreferences:com.apple.Displays-Settings.extension")!
@@ -315,7 +329,7 @@ struct ResolutionBar: App {
                     VStack(spacing: 12) {
                         Label(display.name, systemImage: "display").lineLimit(1)
                         if let active = model.screens.first(where: { $0.id == display.id }) {
-                            Text(active.current.label).font(.title2.bold()).monospacedDigit()
+                            Text(active.current.compactTitle).font(.title2.bold()).monospacedDigit()
                         }
                         Text("Keep this resolution?").font(.headline)
                         ProgressView(value: Double(model.remaining), total: Double(Displays.timeout))

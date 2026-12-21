@@ -3,6 +3,11 @@
 ResolutionBar is a native macOS menu bar app for changing display resolutions
 and saving per-display presets.
 
+<p>
+  <img src="screenshots/controls.png" width="320" alt="Resolution slider at 2560 × 1440 with 1080p HiDPI and 4K presets">
+  <img src="screenshots/confirmation.png" width="320" alt="Resolution confirmation with Keep and Revert buttons and 24 seconds left before automatic rollback">
+</p>
+
 ## Install
 
 Download the `.dmg` from the [latest release](https://github.com/estruyf/ResolutionBar/releases/latest)
